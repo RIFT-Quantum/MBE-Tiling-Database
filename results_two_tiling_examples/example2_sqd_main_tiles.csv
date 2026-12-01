@@ -1,0 +1,3 @@
+term,motif_smiles,problem_id,qubits,sample_id,active_MP2_abs_error_kcal_mol,SQD_abs_error_kcal_mol,SQD_improvement_x
+1,CCC,geom_df73efb6589b959ef90e__cas12e12o__bea38c7ec917,24,sample:22b8fde9bfc47eab71e9,6.377342897225193,0.005970836158925289,1068.0820453752115
+2,CC#N,geom_5aeeb2bb41f6ac673edb__cas12e12o__8f714bf095d4,24,sample:236d089adbb6467db772,16.687338832611946,0.03566008386793742,467.9556810469482

@@ -1,0 +1,10 @@
+{
+  "diamines:n_n_dimethylethylenediamine": {
+    "Delta_FCI_reference_Ha": -264.3831620652279,
+    "MP2_Ha": -264.37996068238886
+  },
+  "nitriles:butyronitrile": {
+    "Delta_FCI_reference_Ha": -207.7499910921389,
+    "MP2_Ha": -207.73616948421585
+  }
+}

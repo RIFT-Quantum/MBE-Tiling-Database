@@ -1,0 +1,16 @@
+{
+  "run_id": "representative_multifamily__e9b4c7c5802a9496",
+  "campaign_id": "representative_multifamily",
+  "backend": "ibm_boston",
+  "desired_work_pairs": 378,
+  "completed_ibm_pairs_reused": 226,
+  "new_work_pairs": 148,
+  "shots_avoided": 1851392,
+  "shots_per_pub": 8192,
+  "new_requested_shots": 1212416,
+  "pubs_per_job": 8,
+  "planned_jobs": 19,
+  "estimated_qpu_seconds": 513.4077450239972,
+  "estimated_qpu_minutes": 8.556795750399953,
+  "created_utc": "2026-10-01T14:00:23.858635+00:00"
+}

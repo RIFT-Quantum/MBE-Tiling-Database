@@ -1,0 +1,72 @@
+{
+  "geom:5aeeb2bb41f6ac673edb|cas12e12o": {
+    "E_FCI_active_Ha": -130.43238786181337,
+    "E_MP2_active_Ha": -130.40579489465932,
+    "FCI_correction_Ha": -0.0265929671540448,
+    "geometry_id": "geom:5aeeb2bb41f6ac673edb",
+    "profile": "cas12e12o"
+  },
+  "geom:a9bd09584b6b14b9cde1|cas12e12o": {
+    "E_FCI_active_Ha": -171.21305660718065,
+    "E_MP2_active_Ha": -171.2078186940577,
+    "FCI_correction_Ha": -0.005237913122954296,
+    "geometry_id": "geom:a9bd09584b6b14b9cde1",
+    "profile": "cas12e12o"
+  },
+  "geom:ae65232a5ef7c00dcd34|cas12e12o": {
+    "E_FCI_active_Ha": -132.65762413469167,
+    "E_MP2_active_Ha": -132.64572925941616,
+    "FCI_correction_Ha": -0.011894875275515915,
+    "geometry_id": "geom:ae65232a5ef7c00dcd34",
+    "profile": "cas12e12o"
+  },
+  "geom:b5f16126dc8b14e11a63|cas12e12o": {
+    "E_FCI_active_Ha": -171.21822567907023,
+    "E_MP2_active_Ha": -171.21100125495494,
+    "FCI_correction_Ha": -0.007224424115293004,
+    "geometry_id": "geom:b5f16126dc8b14e11a63",
+    "profile": "cas12e12o"
+  },
+  "geom:c41480f81a1489b3684d|cas12e12o": {
+    "E_FCI_active_Ha": -186.94778510772522,
+    "E_MP2_active_Ha": -186.94132455432685,
+    "FCI_correction_Ha": -0.006460553398369484,
+    "geometry_id": "geom:c41480f81a1489b3684d",
+    "profile": "cas12e12o"
+  },
+  "geom:d5e4ba91a9de70f57ac5|cas12e12o": {
+    "E_FCI_active_Ha": -225.5174450670351,
+    "E_MP2_active_Ha": -225.51361186385822,
+    "FCI_correction_Ha": -0.0038332031768959496,
+    "geometry_id": "geom:d5e4ba91a9de70f57ac5",
+    "profile": "cas12e12o"
+  },
+  "geom:d981418242838c1e3dcb|cas12e12o": {
+    "E_FCI_active_Ha": -209.78673753263274,
+    "E_MP2_active_Ha": -209.78270925592122,
+    "FCI_correction_Ha": -0.004028276711522949,
+    "geometry_id": "geom:d981418242838c1e3dcb",
+    "profile": "cas12e12o"
+  },
+  "geom:df73efb6589b959ef90e|cas12e12o": {
+    "E_FCI_active_Ha": -116.92533438749192,
+    "E_MP2_active_Ha": -116.91517144468257,
+    "FCI_correction_Ha": -0.0101629428093446,
+    "geometry_id": "geom:df73efb6589b959ef90e",
+    "profile": "cas12e12o"
+  },
+  "geom:e41b957657f387f8db7f|cas8e8o": {
+    "E_FCI_active_Ha": -39.8056863660388,
+    "E_MP2_active_Ha": -39.78270439466012,
+    "FCI_correction_Ha": -0.022981971378676747,
+    "geometry_id": "geom:e41b957657f387f8db7f",
+    "profile": "cas8e8o"
+  },
+  "geom:eb4bde96ec53abc377cf|cas12e12o": {
+    "E_FCI_active_Ha": -225.51756343108255,
+    "E_MP2_active_Ha": -225.5134639486164,
+    "FCI_correction_Ha": -0.004099482466159543,
+    "geometry_id": "geom:eb4bde96ec53abc377cf",
+    "profile": "cas12e12o"
+  }
+}

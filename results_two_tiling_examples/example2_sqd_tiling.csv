@@ -1,0 +1,2 @@
+molecule,L,Parent_MP2_abs_error_kcal_mol,Graph_tiling_FCI_abs_error_kcal_mol,Graph_tiling_SQD_abs_error_kcal_mol,SQD_error_reduction_vs_MP2_percent,SQD_vs_FCI_tiling_shift_kcal_mol
+butyronitrile,3,8.673189918507692,0.029912961441673762,0.07154388146853646,99.1751145525377,0.04163092002686271

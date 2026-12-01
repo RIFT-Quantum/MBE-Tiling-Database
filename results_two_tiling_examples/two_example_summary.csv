@@ -1,0 +1,3 @@
+example,molecule,L,Parent_MP2_abs_error_kcal_mol,Final_abs_error_kcal_mol,Final_method,Error_reduction_percent
+1 — simple tiling,n_n_dimethylethylenediamine,5,2.008898061608031,1.0865729118323957,Graph tiling + FCI,45.91199361491525
+2 — SQD refinement,butyronitrile,3,8.673189918507692,0.07154388146853646,Graph tiling + SQD main tiles,99.1751145525377

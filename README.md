@@ -1,12 +1,51 @@
 # SQD Graph-Tile Molecular and Crystal Database
 
-## Overview
+**Version 1.0.0** · Schema 3.0 · Archived dataset
 
-This repository contains an append-only database for reusable molecular graph fragments, molecular conformers, finite crystal-cell clusters, active-space electronic-structure problems, quantum circuits, IBM Quantum samples, raw bitstrings, SQD post-processing results, and many-body-expansion analyses.
+An append-only database of reusable molecular graph fragments, molecular conformers, finite
+crystal-cell clusters, active-space electronic-structure problems, quantum circuits, IBM Quantum
+samples, raw measured bitstrings, SQD post-processing results, and many-body-expansion analyses.
 
-The database is designed around one requirement: a stored quantum experiment should remain useful after QPU access is no longer available. For that reason, the database stores not only aggregated measurement counts but also the individual measured bitstrings for each IBM sample set.
+The database is built around one requirement: **a stored quantum experiment should remain useful
+after QPU access is no longer available.** For that reason it stores not only aggregated
+measurement counts but also the individual measured bitstrings for every IBM sample set, so that
+resampling, shot thinning, particle-number filtering and SQD reconstruction can all be repeated
+offline.
 
-The central scientific workflow is
+---
+
+## Contents
+
+- [Scientific workflow](#scientific-workflow)
+- [What is in this archive](#what-is-in-this-archive)
+- [Archive layout](#archive-layout)
+- [Quick start](#quick-start)
+- [Database philosophy](#database-philosophy)
+- [Central index: `tile_bank.json`](#central-index-tile_bankjson)
+- [Data model](#data-model)
+- [Graph-fragment construction](#graph-fragment-construction)
+- [Molecular catalog](#molecular-catalog)
+- [Crystal catalog](#crystal-catalog)
+- [Electronic-structure problems](#electronic-structure-problems)
+- [Quantum circuits](#quantum-circuits)
+- [IBM Quantum runs](#ibm-quantum-runs)
+- [Quantum sample storage](#quantum-sample-storage)
+- [SQD post-processing](#sqd-post-processing)
+- [MBE and linked-cluster analyses](#mbe-and-linked-cluster-analyses)
+- [Results collections](#results-collections)
+- [Record identity and provenance](#record-identity-and-provenance)
+- [Verifying the archive](#verifying-the-archive)
+- [Reproducibility](#reproducibility)
+- [Extending the database](#extending-the-database)
+- [Known limitations](#known-limitations)
+- [Versioning](#versioning)
+- [License](#license)
+- [Citation](#citation)
+- [Contact](#contact)
+
+---
+
+## Scientific workflow
 
 ```text
 molecular family / crystal system
@@ -39,106 +78,54 @@ SQD / classical post-processing
 reusable energies, corrections, MBE analyses, and benchmarks
 ```
 
-The database is **append-only by default**. Existing fragment identities, geometries, prepared electronic problems, IBM samples, and results are preserved when the catalog is expanded.
+### A note on the word "tile"
+
+Throughout this database a **tile is a real-space molecular fragment**: a connected induced
+subgraph of the heavy-atom molecular graph, cut from the parent molecule and hydrogen-capped at
+the cut boundaries. Tiles are *not* orbital-space objects, and the word carries no orbital meaning
+anywhere in this schema. Where the distinction matters, the documentation says *graph tile* or
+*fragment*.
 
 ---
 
-## Current scope
+## What is in this archive
 
-The current configured molecular catalog contains:
+### Catalog scope
 
 - **35 molecular families**
 - **109 parent molecular definitions**
 - **14 built-in finite crystal-cell systems**
-- core, extended, high-qubit, and research-only tiers
-- linear, branched, cyclic, aromatic, heteroaromatic, fused, functionalized, peptide-like, polymer-like, and nonlinear molecular topologies
-- graph-based fragment tilings that support non-linear and cyclic systems
+- core, extended, high-qubit and research-only tiers
+- linear, branched, cyclic, aromatic, heteroaromatic, fused, functionalized, peptide-like,
+  polymer-like and nonlinear molecular topologies
+- graph-based fragment tilings supporting non-linear and cyclic systems
 - active-space profiles from 16 to 60 qubits
 - a routine production high-qubit tier of **44–52 qubits**
-- shot-aware IBM experiments, including support for independent 8,192-shot and 32,768-shot data sets in the same database
+- shot-aware IBM experiments, including independent 8,192-shot and 32,768-shot data sets in the
+  same database
 
-A recent working database snapshot reported:
+### Record counts
 
-- **109 parent records**
-- **11,532 stored physical tile geometries**
+This release contains **109 parent records** and **11,532 stored physical tile geometries**.
 
-Other record counts depend on how many conformers, tilings, active-space problems, IBM runs, and post-processing jobs have been completed. The exact counts should be generated from the released `tile_bank.json` rather than hard-coded into downstream analyses.
+Counts for the remaining collections depend on how many conformers, tilings, active-space
+problems, IBM runs and post-processing jobs had completed at the time of archiving. The archived
+`tile_bank.json` is the authoritative source for every count; the snippet under
+[Quick start](#quick-start) prints them all. Downstream analyses should read these numbers from
+the index rather than hard-coding them.
 
----
+### What is not included
 
-## Scientific intent
-
-The database is intended for research on:
-
-- fragment-based quantum chemistry;
-- graph and motif tiling of molecular systems;
-- reusable quantum sampling;
-- sample-based quantum diagonalization (SQD);
-- active-space benchmarking;
-- many-body and linked-cluster expansions;
-- fragment transferability across related chemical families;
-- shot-convergence and resampling studies;
-- quantum/classical error analysis;
-- large-fragment and high-qubit feasibility studies;
-- finite-cluster solid-state test systems.
-
-The database does **not** assume that a large parent molecule must be solved as one large quantum circuit. Parent size, fragment size, and active-space qubit count are treated as separate quantities.
+- No credentials, API tokens or CRNs are present anywhere in this archive.
+- `ibm_active_run.json` is omitted. It is only a pointer to the most recently active local run and
+  carries no scientific content.
 
 ---
 
-## Database philosophy
-
-### Append-only records
-
-The normal workflow does not delete or silently regenerate historical scientific records.
-
-Existing records are preserved even when they no longer satisfy the current production policy. For example, an older large tiling can remain in the database while being marked
-
-```json
-"production_eligible": false
-```
-
-This preserves provenance and prevents previous IBM experiments from becoming orphaned.
-
-### Deduplicated physical geometries
-
-A tile occurrence is not the same thing as a physical tile geometry.
-
-A single physical fragment geometry can appear in several molecules, conformers, tilings, or overlap terms. The database therefore stores:
-
-- a contextual `tile_occurrence` record; and
-- a deduplicated `tile_geometry` record.
-
-This permits one electronic problem or IBM sample set to be reused by every occurrence that maps to the same geometry.
-
-### Shot-aware quantum experiment identity
-
-IBM hardware work is identified by
+## Archive layout
 
 ```text
-(problem_id, scale, shots)
-```
-
-rather than only by `(problem_id, scale)`.
-
-Consequently, the following are distinct reusable experiments:
-
-```text
-(problem_A, 1.0, 8192)
-(problem_A, 1.0, 32768)
-(problem_A, 1.6, 32768)
-```
-
-Changing the shot count does not overwrite or satisfy a different shot-count experiment.
-
----
-
-## Repository layout
-
-A complete working release can use the following structure:
-
-```text
-repository/
+.
 ├── README.md
 ├── LICENSE
 ├── CITATION.cff
@@ -164,32 +151,132 @@ repository/
 │   │   └── sample_<id>/
 │   │       ├── bitstrings.json.gz
 │   │       └── counts.json.gz
-│   ├── ibm_runs/
-│   │   └── <campaign>__shots<shots>__<fingerprint>/
-│   │       ├── preflight.json
-│   │       ├── manifest.json
-│   │       ├── jobs.json
-│   │       └── compile_report.csv
-│   └── ibm_active_run.json
+│   └── ibm_runs/
+│       └── <campaign>__shots<shots>__<fingerprint>/
+│           ├── preflight.json
+│           ├── manifest.json
+│           ├── jobs.json
+│           └── compile_report.csv
 └── checksums/
     └── SHA256SUMS
 ```
 
-For a public archival release, `ibm_active_run.json` is optional and can be omitted because it is only a pointer to the most recently active local run.
+---
+
+## Quick start
+
+Load the index and print the size of every collection:
+
+```python
+import json
+from pathlib import Path
+
+ROOT = Path("sqd_graph_tile_bank")
+bank = json.loads((ROOT / "tile_bank.json").read_text())
+
+print("schema version:", bank.get("schema_version"))
+
+collections = [
+    "families", "parents", "conformers", "tilings",
+    "tile_occurrences", "tile_geometries", "crystal_families",
+    "crystals", "crystal_clusters", "campaigns", "problems",
+    "samples", "parent_results", "tile_results", "mbe_results",
+    "postprocessing", "analyses",
+]
+
+for name in collections:
+    print(f"{name:20s} {len(bank.get(name, {})):8d}")
+```
+
+List the distinct IBM shot counts present:
+
+```python
+shot_counts = sorted({
+    int(sample["shots"])
+    for sample in bank["samples"].values()
+    if sample.get("source") == "ibm" and sample.get("shots") is not None
+})
+
+print("IBM shot counts:", shot_counts)
+```
+
+Read a stored sample back:
+
+```python
+import gzip, json
+
+sample_id = next(iter(bank["samples"]))
+sample = bank["samples"][sample_id]
+
+with gzip.open(ROOT / sample["bitstrings_json_gz"], "rt") as fh:
+    bitstrings = json.load(fh)
+with gzip.open(ROOT / sample["counts_json_gz"], "rt") as fh:
+    counts = json.load(fh)
+
+assert len(bitstrings) == sample["shots"]
+assert sum(counts.values()) == sample["shots"]
+```
+
+All paths in the index are relative to `sqd_graph_tile_bank/`. Use repository-relative paths
+rather than absolute ones so that analyses remain portable.
+
+---
+
+## Database philosophy
+
+### Append-only records
+
+The workflow does not delete or silently regenerate historical scientific records.
+
+Existing records are preserved even when they no longer satisfy the current production policy. An
+older large tiling, for example, remains in the database while being marked
+
+```json
+"production_eligible": false
+```
+
+This preserves provenance and prevents earlier IBM experiments from becoming orphaned.
+
+### Deduplicated physical geometries
+
+A tile occurrence is not the same thing as a physical tile geometry.
+
+A single physical fragment geometry can appear in several molecules, conformers, tilings or
+overlap terms. The database therefore stores both
+
+- a contextual `tile_occurrence` record, and
+- a deduplicated `tile_geometry` record.
+
+This lets one electronic problem or IBM sample set be reused by every occurrence that maps to the
+same geometry.
+
+### Shot-aware quantum experiment identity
+
+IBM hardware work is identified by
+
+```text
+(problem_id, scale, shots)
+```
+
+rather than only by `(problem_id, scale)`. The following are therefore distinct reusable
+experiments:
+
+```text
+(problem_A, 1.0,  8192)
+(problem_A, 1.0, 32768)
+(problem_A, 1.6, 32768)
+```
+
+Changing the shot count does not overwrite or satisfy a different shot-count experiment.
 
 ---
 
 ## Central index: `tile_bank.json`
 
-`tile_bank.json` is the authoritative index that connects every stored artifact.
+`tile_bank.json` is the authoritative index connecting every stored artifact. The schema version
+is `3.0`.
 
-The schema version used by the current working database is:
-
-```text
-3.0
-```
-
-The main top-level collections are:
+Top-level collections:
 
 ```text
 settings
@@ -212,7 +299,8 @@ crystals
 crystal_clusters
 ```
 
-Older schema-3 databases can be enriched with newly introduced optional collections without changing existing scientific identifiers.
+Schema-3 databases can be enriched with newly introduced optional collections without changing
+existing scientific identifiers.
 
 ---
 
@@ -220,7 +308,7 @@ Older schema-3 databases can be enriched with newly introduced optional collecti
 
 ## `settings`
 
-Global settings describe the configuration used to build the database. Common entries include:
+Global settings describe the configuration used to build the database:
 
 - basis set;
 - default tile lengths;
@@ -228,18 +316,18 @@ Global settings describe the configuration used to build the database. Common en
 - active-space profile definitions;
 - LUCJ layers;
 - sampling scales;
-- current default shot count;
+- default shot count;
 - append-only policy.
 
-Important: the top-level shot setting is a **generation default**, not a statement that every historical sample used the same shot count. The authoritative shot count is stored in each sample record.
+**Important:** the top-level shot setting is a *generation default*, not a statement that every
+historical sample used the same shot count. The authoritative shot count is stored on each sample
+record.
 
 ---
 
 ## `families`
 
 A molecular family groups chemically or topologically related parent molecules.
-
-Typical fields include:
 
 ```json
 {
@@ -253,21 +341,23 @@ Typical fields include:
 }
 ```
 
-Tiers are used to separate routine and experimental database content.
+Tiers separate routine from experimental content.
 
 | Tier | Families | Parent definitions |
-| --- | --- | --- |
+| --- | ---: | ---: |
 | core | 10 | 35 |
 | extended | 20 | 60 |
-| research_only | 1 | 3 |
 | high_qubit | 4 | 11 |
+| research_only | 1 | 3 |
+| **total** | **35** | **109** |
 
 ### Tier meanings
 
-- `core`: chemistry central to the original reusable fragment bank;
-- `extended`: additional chemistry for transferability and generalization;
-- `high_qubit`: larger parents used to produce practical 44–52-qubit fragment problems;
-- `research_only`: scientifically interesting systems that are retained but excluded from routine production workflows when classical convergence or physical interpretation is uncertain.
+- `core` — chemistry central to the original reusable fragment bank;
+- `extended` — additional chemistry for transferability and generalization;
+- `high_qubit` — larger parents used to produce practical 44–52-qubit fragment problems;
+- `research_only` — scientifically interesting systems retained but excluded from routine
+  production workflows where classical convergence or physical interpretation is uncertain.
 
 ---
 
@@ -275,54 +365,21 @@ Tiers are used to separate routine and experimental database content.
 
 A parent record describes one molecular system before conformer-specific fragmentation.
 
-Typical fields include:
-
 ```text
-parent_uid
-family_id
-parent_name
-smiles
-canonical_smiles
-subfamily
-generation_seed
-formula
-molecular_weight
-exact_mass
-heavy_atom_count
-heteroatom_count
-element_counts
-formal_charge
-ring_count
-aromatic_ring_count
-aliphatic_ring_count
-rotatable_bonds
-hbond_donors
-hbond_acceptors
-tpsa_A2
-logP
-fraction_csp3
-chiral_centers
-branching_centers
-cycle_rank
-topology_class
-heavy_edges
-protected_edges
-configured_tile_lengths
-conformer_uids
-functional_group_counts
+parent_uid                molecular_weight          rotatable_bonds
+family_id                 exact_mass                hbond_donors
+parent_name               heavy_atom_count          hbond_acceptors
+smiles                    heteroatom_count          tpsa_A2
+canonical_smiles          element_counts            logP
+subfamily                 formal_charge             fraction_csp3
+generation_seed           ring_count                chiral_centers
+formula                   aromatic_ring_count       branching_centers
+cycle_rank                aliphatic_ring_count      topology_class
+heavy_edges               protected_edges           configured_tile_lengths
+conformer_uids            functional_group_counts
 ```
 
-Parent IDs follow the convention
-
-```text
-<family_id>:<parent_name>
-```
-
-Example:
-
-```text
-polyethers:PEG8
-```
+Parent IDs follow `<family_id>:<parent_name>`, for example `polyethers:PEG8`.
 
 ---
 
@@ -330,42 +387,18 @@ polyethers:PEG8
 
 A conformer record links a parent molecule to a stored 3D geometry.
 
-Typical fields include:
-
 ```text
-conformer_uid
-family_id
-parent_uid
-parent_name
-conformer_id
+conformer_uid             mmff_relative_kcal        max_heavy_distance_A
+family_id                 xyz_path                  shape_eigenvalues_A2
+parent_uid                tiling_ids
+parent_name               heavy_radius_gyration_A
+conformer_id              min_heavy_distance_A
 energy_rank
 mmff_kcal
-mmff_relative_kcal
-xyz_path
-tiling_ids
-heavy_radius_gyration_A
-min_heavy_distance_A
-max_heavy_distance_A
-shape_eigenvalues_A2
 ```
 
-Conformer IDs follow the convention
-
-```text
-<parent_uid>:cNNN
-```
-
-Example:
-
-```text
-polyethers:PEG8:c000
-```
-
-Conformer XYZ files are stored under:
-
-```text
-sqd_graph_tile_bank/conformers/
-```
+Conformer IDs follow `<parent_uid>:cNNN`, for example `polyethers:PEG8:c000`. Geometries are
+stored under `sqd_graph_tile_bank/conformers/`.
 
 ---
 
@@ -373,114 +406,62 @@ sqd_graph_tile_bank/conformers/
 
 A tiling describes one graph-fragment decomposition of one conformer at one requested tile length.
 
-Typical fields include:
-
 ```text
-tiling_id
-family_id
-parent_uid
-parent_name
-conformer_uid
-conformer_id
-energy_rank
+tiling_id                 term_occurrence_ids       unique_motif_count
+family_id                 main_count                unique_geometry_count
+parent_uid                overlap_count             main_geometry_count
+parent_name               term_count                overlap_geometry_count
+conformer_uid             coefficient_l1            parent_baseline_method
+conformer_id              coefficient_sum           tile_baseline_method
+energy_rank               max_abs_coefficient       recommended_solver_by_kind
 tile_length
 valid
 production_eligible
 reason
 formula_parent
 formula_reconstructed
-term_occurrence_ids
-main_count
-overlap_count
-term_count
-coefficient_l1
-coefficient_sum
-max_abs_coefficient
-unique_motif_count
-unique_geometry_count
-main_geometry_count
-overlap_geometry_count
-parent_baseline_method
-tile_baseline_method
-recommended_solver_by_kind
 ```
 
-Tiling IDs follow the convention
+Tiling IDs follow `<conformer_uid>:graph:L<tile_length>`, for example
+`linear_alkanes:hexane:c000:graph:L5`.
 
-```text
-<conformer_uid>:graph:L<tile_length>
-```
-
-Example:
-
-```text
-linear_alkanes:hexane:c000:graph:L5
-```
-
-A tiling can remain in the database with `valid=false` or `production_eligible=false`. This is deliberate and preserves provenance.
+A tiling can remain in the database with `valid=false` or `production_eligible=false`. This is
+deliberate and preserves provenance.
 
 ---
 
 ## `tile_occurrences`
 
-A tile occurrence is a fragment term in a particular tiling.
-
-It stores contextual information such as:
+A tile occurrence is a fragment term in a particular tiling, with its context.
 
 ```text
-occurrence_id
-geometry_id
-tiling_id
-family_id
-family_tier
-parent_uid
-parent_name
-conformer_uid
-conformer_id
-energy_rank
-tile_length
+occurrence_id             motif_smiles              cut_bond_count
+geometry_id               graph_signature           boundary_atom_count
+tiling_id                 torsion_signature         graph_diameter
+family_id                 formula                   cycle_rank
+family_tier               functional_group_counts   max_induced_degree
+parent_uid                heavy_element_counts      branching_centers
+parent_name               heteroatom_count          cut_bond_types
+conformer_uid             aromatic_atom_count       heavy_radius_gyration_A
+conformer_id              induced_edge_count        min_heavy_distance_A
+energy_rank                                         max_heavy_distance_A
+tile_length                                         shape_eigenvalues_A2
 kind
 coefficient
 heavy_atom_ids
 heavy_atom_count
-motif_smiles
-graph_signature
-torsion_signature
-formula
-functional_group_counts
-heavy_element_counts
-heteroatom_count
-aromatic_atom_count
-induced_edge_count
-cut_bond_count
-boundary_atom_count
-graph_diameter
-cycle_rank
-max_induced_degree
-branching_centers
-cut_bond_types
-heavy_radius_gyration_A
-min_heavy_distance_A
-max_heavy_distance_A
-shape_eigenvalues_A2
 ```
 
-`kind` is normally one of:
+`kind` is normally `main` or `overlap`.
 
-```text
-main
-overlap
-```
-
-The coefficient is an integer inclusion-exclusion / Möbius coefficient and is not restricted to ±1 for nonlinear graphs.
+The coefficient is an integer inclusion-exclusion / Möbius coefficient and is **not** restricted
+to ±1 for nonlinear graphs.
 
 ---
 
 ## `tile_geometries`
 
-`tile_geometries` stores deduplicated physical fragment geometries.
-
-Typical fields include:
+Deduplicated physical fragment geometries.
 
 ```text
 geometry_id
@@ -496,25 +477,16 @@ reuse_count
 source_type
 ```
 
-A geometry can be reused by many tile occurrences.
+One geometry can be reused by many tile occurrences.
 
 ### Geometry identity
 
-The current implementation hashes:
+The implementation hashes atomic symbols, coordinates rounded to 6 decimal places, and a
+deterministic JSON representation, using SHA-256, storing the first 20 hexadecimal characters. The
+ID format is `geom:<geometry_hash>`.
 
-- atomic symbols;
-- coordinates rounded to 6 decimal places;
-- a deterministic JSON representation;
-
-using SHA-256 and stores the first 20 hexadecimal characters.
-
-The ID format is:
-
-```text
-geom:<geometry_hash>
-```
-
-The hash identifies the stored numerical geometry, not a constitutional isomer independent of conformation.
+The hash identifies the stored numerical geometry, not a constitutional isomer independent of
+conformation.
 
 ---
 
@@ -522,29 +494,20 @@ The hash identifies the stored numerical geometry, not a constitutional isomer i
 
 ## Main tiles
 
-For a requested tile length `L`, main tiles are connected induced subgraphs of exactly `L` heavy atoms.
-
-This construction is graph-based rather than chain-specific, so it supports:
-
-- linear systems;
-- branched molecules;
-- rings;
-- fused structures;
-- heterocycles;
-- functionalized molecules;
-- nonlinear topologies.
+For a requested tile length `L`, main tiles are connected induced subgraphs of exactly `L` heavy
+atoms. The construction is graph-based rather than chain-specific, so it supports linear systems,
+branched molecules, rings, fused structures, heterocycles, functionalized molecules and nonlinear
+topologies.
 
 ## Protected bonds
 
-By default:
-
 ```text
-multiple bonds: protected
-aromatic bonds: protected
+multiple bonds:                 protected
+aromatic bonds:                 protected
 non-aromatic ring single bonds: cuttable
 ```
 
-The corresponding working defaults are conceptually:
+Equivalently:
 
 ```python
 PROTECT_MULTIPLE_BONDS = True
@@ -556,45 +519,40 @@ A protected heavy-heavy bond may not be split across a fragment boundary.
 
 ## Hydrogen capping
 
-Cuttable single-bond boundaries are capped to generate closed-shell finite fragments where possible.
-
-The database therefore stores the actual capped fragment XYZ geometry used for the electronic-structure calculation, not only the original heavy-atom subgraph.
+Cuttable single-bond boundaries are capped to generate closed-shell finite fragments where
+possible. The database stores the actual capped fragment XYZ geometry used for the
+electronic-structure calculation, not only the original heavy-atom subgraph.
 
 ## Overlap terms
 
-Overlap terms are generated from intersections of main fragments and compressed using inclusion-exclusion / Möbius coefficients.
-
-For a general nonlinear graph, coefficients can be:
+Overlap terms are generated from intersections of main fragments and compressed using
+inclusion-exclusion / Möbius coefficients. For a general nonlinear graph the coefficients can be
 
 ```text
 -2, -1, +1, +2, ...
 ```
 
-The database does not assume the linear-chain special case.
+The construction does not assume the linear-chain special case.
 
-## Large-fragment safeguard
+## Large-fragment policy
 
-Production fragment sizes are deliberately bounded.
-
-The routine high-qubit workflow uses practical graph fragments rather than equating the number of heavy atoms with the number of qubits.
-
-The current production policy is:
+Production fragment sizes are deliberately bounded. The routine high-qubit workflow uses practical
+graph fragments rather than equating heavy-atom count with qubit count.
 
 ```text
 maximum routine graph tile length: L = 12
 routine high-qubit active-space range: 44–52 qubits
 ```
 
-Larger historical or research-only records can remain in the database without being selected for production.
+Larger historical or research-only records remain in the database without being selected for
+production.
 
 ---
 
 # Molecular catalog
 
-The configured molecular catalog contains all of the following families and parent definitions.
-
 | Family ID | Description | Tier | Parents | Configured tile lengths | Parent records |
-| --- | --- | --- | --- | --- | --- |
+| --- | --- | --- | ---: | --- | --- |
 | linear_alkanes | Linear alkanes | core | 3 | default / parent-specific | butane, hexane, octane |
 | branched_alkanes | Branched alkanes | core | 3 | default / parent-specific | isobutane, isopentane, neopentane |
 | cycloalkanes | Cycloalkanes | core | 4 | default / parent-specific | cyclobutane, cyclopentane, cyclohexane, methylcyclohexane |
@@ -633,29 +591,29 @@ The configured molecular catalog contains all of the following families and pare
 
 ### Notes on the catalog
 
-- Core families use the normal default tile-length policy unless a parent has an explicit override.
+- Core families use the default tile-length policy unless a parent has an explicit override.
 - `PEG8` has an explicit expanded set of tile lengths to support practical high-qubit fragments.
 - Some aromatic families require larger tiles because aromatic bonds are protected.
-- `fused_aromatics` contains catalog tilings larger than the routine production ceiling; such records can exist but are not automatically production-eligible.
-- Large acenes are retained as `research_only` because strong correlation and classical-reference convergence require separate treatment.
+- `fused_aromatics` contains catalog tilings larger than the routine production ceiling; such
+  records exist but are not automatically production-eligible.
+- Large acenes are retained as `research_only` because strong correlation and classical-reference
+  convergence require separate treatment.
 
 ---
 
 # Crystal catalog
 
-The database also contains finite crystal-cell test systems.
-
 These are **finite clusters**, not periodic electronic-structure calculations.
 
-| Crystal ID | Family | Prototype | Species | a (Å) | Formula units | Feasibility | Recommended first QPU candidate |
-| --- | --- | --- | --- | --- | --- | --- | --- |
+| Crystal ID | Family | Prototype | Species | a (Å) | Formula units | Feasibility | First QPU candidate |
+| --- | --- | --- | --- | ---: | ---: | --- | --- |
 | LiH_rocksalt | ionic_crystals | rocksalt | Li/H | 4.08 | 4 | recommended | yes |
 | LiF_rocksalt | ionic_crystals | rocksalt | Li/F | 4.03 | 4 | recommended | yes |
 | NaF_rocksalt | ionic_crystals | rocksalt | Na/F | 4.63 | 4 | recommended | yes |
 | LiCl_rocksalt | ionic_crystals | rocksalt | Li/Cl | 5.14 | 4 | recommended | yes |
 | NaCl_rocksalt | ionic_crystals | rocksalt | Na/Cl | 5.64 | 4 | recommended | yes |
 | MgO_rocksalt | ionic_crystals | rocksalt | Mg/O | 4.21 | 4 | recommended | yes |
-| MgS_rocksalt | ionic_crystals | rocksalt | Mg/S | 5.2 | 4 | moderate | yes |
+| MgS_rocksalt | ionic_crystals | rocksalt | Mg/S | 5.20 | 4 | moderate | yes |
 | CaO_rocksalt | ionic_crystals | rocksalt | Ca/O | 4.81 | 4 | moderate | yes |
 | CaF2_fluorite | ionic_crystals | fluorite | Ca/F | 5.46 | 4 | moderate | yes |
 | Li2O_antifluorite | ionic_crystals | antifluorite | Li/O | 4.62 | 4 | moderate | yes |
@@ -673,19 +631,16 @@ For built-in crystal entries:
 - the electronic Hamiltonian is finite-cluster, not PBC;
 - `periodic_energy_claim` is explicitly false.
 
-Small ionic cells are the most appropriate first candidates for the current workflow.
-
-Covalent systems such as diamond, cubic BN, and SiC are tagged as screening-only because a bare conventional cell breaks periodic covalent bonds at the boundary. Embedded, capped, or genuinely periodic treatments are preferred before drawing solid-state conclusions.
+Small ionic cells are the most appropriate first candidates for this workflow. Covalent systems
+such as diamond, cubic BN and SiC are tagged screening-only because a bare conventional cell
+breaks periodic covalent bonds at the boundary; embedded, capped or genuinely periodic treatments
+are preferred before drawing solid-state conclusions.
 
 ## CIF import
 
-User-supplied CIF files can also be registered through ASE.
-
-When a CIF is imported:
-
-- the original cell matrix can be stored;
-- PBC flags can be stored;
-- the electronic calculation remains a finite-cluster calculation unless a separate periodic workflow is implemented.
+User-supplied CIF files can be registered through ASE. On import the original cell matrix and PBC
+flags can be stored, but the electronic calculation remains a finite-cluster calculation unless a
+separate periodic workflow is implemented.
 
 ---
 
@@ -695,62 +650,28 @@ When a CIF is imported:
 
 Each prepared electronic problem is tied to one physical geometry and one active-space profile.
 
-Typical fields include:
-
 ```text
-problem_id
-geometry_id
-basis
-active_profile
-active_occ
-active_vir
-norb
-nalpha
-nbeta
+problem_id                determinant_dimension     ccsd_attempted
+geometry_id               E_MP2_active              ccsd_converged
+basis                     MP2_correlation_energy    preparation_protocol
+active_profile            t1_norm                   postprocess_feasible
+active_occ                t2_norm                   problem_npz
+active_vir                t1_diagnostic             source_circuits
+norb                      orbital_gap               status
+nalpha                    initializer               reason
+nbeta                     rhf_method                created_utc
 qubits
-determinant_dimension
-E_MP2_active
-MP2_correlation_energy
-t1_norm
-t2_norm
-t1_diagnostic
-orbital_gap
-initializer
-rhf_method
-ccsd_attempted
-ccsd_converged
-preparation_protocol
-postprocess_feasible
-problem_npz
-source_circuits
-status
-reason
-created_utc
 ```
 
 ### Problem identity
 
-A problem ID is generated from:
-
-```text
-geometry_id
-basis
-active profile
-active occupied orbitals
-active virtual orbitals
-```
-
-using a deterministic SHA-256-derived hash.
-
-This means the same geometry can have several different electronic problems.
-
----
+A problem ID is derived from the geometry ID, basis, active profile, and the number of active
+occupied and virtual orbitals, using a deterministic SHA-256-derived hash. The same geometry can
+therefore carry several distinct electronic problems.
 
 ## Active-space profiles
 
-The configured active-space profiles are:
-
-| Profile | Active occupied | Active virtual | Active electrons | Spatial orbitals | Qubits | Production role |
+| Profile | Active occ. | Active virt. | Active electrons | Spatial orbitals | Qubits | Production role |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
 | `cas8e8o` | 4 | 4 | 8 | 8 | 16 | small-tile fallback |
 | `cas12e12o` | 6 | 6 | 12 | 12 | 24 | normal representative bank |
@@ -762,23 +683,19 @@ The configured active-space profiles are:
 | `cas28e28o` | 14 | 14 | 28 | 28 | 56 | experimental, disabled by default |
 | `cas30e30o` | 15 | 15 | 30 | 30 | 60 | experimental, disabled by default |
 
-The number of qubits is twice the number of spatial active orbitals.
-
-It is **not** inferred from the number of heavy atoms in a graph tile.
-
----
+The qubit count is twice the number of spatial active orbitals. It is **not** inferred from the
+number of heavy atoms in a graph tile.
 
 ## Classical preparation policy
 
-The production workflow is designed to avoid sending QPU jobs that later become impossible to process classically.
-
-The preparation logic includes:
+The workflow is designed to avoid sending QPU jobs that later become impossible to process
+classically:
 
 1. RHF;
 2. a Newton-SCF retry if normal RHF does not converge;
 3. active-space integral construction;
 4. active-space MP2;
-5. CCSD amplitudes through the routine 48-qubit range when convergence is practical;
+5. CCSD amplitudes through the routine 48-qubit range where convergence is practical;
 6. MP2-amplitude fallback when CCSD does not converge;
 7. MP2 initialization by default for the 52-qubit production tier;
 8. persistent recording of failed or incompatible preparations.
@@ -789,89 +706,76 @@ A geometry is not considered QPU-ready merely because a circuit can be construct
 
 # Quantum circuits
 
-The current quantum state-preparation circuit is a spin-balanced LUCJ/UCJ-style circuit generated with `ffsim` and Qiskit.
-
-The working configuration includes:
+State preparation uses a spin-balanced LUCJ/UCJ-style circuit generated with `ffsim` and Qiskit.
 
 ```text
 layers: 2
 scales: 1.0, 1.6
 ```
 
-Each prepared problem can therefore have multiple source circuits, one per scale.
-
-Source circuits are stored as QPY:
+Each prepared problem can therefore carry multiple source circuits, one per scale, stored as QPY:
 
 ```text
 problems/<problem_id>/circuits/source_scale_1.000.qpy
 problems/<problem_id>/circuits/source_scale_1.600.qpy
 ```
 
-Transpiled ISA circuits can also be stored:
+Transpiled ISA circuits are stored as `isa_<backend>_scale_<scale>.qpy`.
 
-```text
-isa_<backend>_scale_<scale>.qpy
-```
-
-Because QPY compatibility can depend on Qiskit version, public releases should include an exact environment lock file.
+QPY compatibility depends on the Qiskit version. Use the environment lock files shipped with this
+archive when reading circuit files.
 
 ---
 
 # IBM Quantum runs
 
-Hardware runs are organized in content-addressed folders.
-
-Example:
-
-```text
-ibm_runs/
-└── representative_multifamily__shots32768__<fingerprint>/
-```
-
-Each run folder can contain:
+Hardware runs are organized in content-addressed folders, for example
+`ibm_runs/representative_multifamily__shots32768__<fingerprint>/`.
 
 ### `preflight.json`
 
-Backend and budget information, including:
+Backend and budget information:
 
 ```text
-campaign_id
-backend
-desired_work_pairs
-completed_ibm_pairs_reused
-new_work_pairs
-shots_avoided
-shots_per_pub
-new_requested_shots
-planned_jobs
-estimated_qpu_seconds
-estimated_qpu_minutes
+campaign_id               shots_avoided
+backend                   shots_per_pub
+desired_work_pairs        new_requested_shots
+completed_ibm_pairs_reused  planned_jobs
+new_work_pairs            estimated_qpu_seconds
+                          estimated_qpu_minutes
 ```
 
 ### `manifest.json`
 
-One entry per compiled PUB, including:
+One entry per compiled PUB:
 
 ```text
-manifest_index
-problem_id
-geometry_id
-active_profile
-scale
-shots
-isa_path
-depth
-two_qubit_gates
-circuit_duration_s
+manifest_index            shots
+problem_id                isa_path
+geometry_id               depth
+active_profile            two_qubit_gates
+scale                     circuit_duration_s
 ```
 
 ### `jobs.json`
 
-IBM Runtime submission ledger containing the submitted job IDs and manifest-index mapping.
+IBM Runtime submission ledger with submitted job IDs and manifest-index mapping.
 
 ### `compile_report.csv`
 
 Human-readable compilation summary.
+
+## Campaigns
+
+**`representative_multifamily`** selects representative physical tile geometries from core and
+extended families, deduplicating geometries and preferring diversity across parents. Its normal
+active-space policy is CAS(12e,12o) / 24 qubits, with CAS(8e,8o) / 16 qubits as a fallback for
+fragments too small to support the 24-qubit profile.
+
+**`high_qubit_references`** covers the 44-, 48- and 52-qubit production range. The goal is not to
+maximize qubit count: a production entry should remain tractable through classical preparation and
+SQD reconstruction. The 56- and 60-qubit profiles are defined for explicit future experiments but
+are disabled by default.
 
 ---
 
@@ -881,43 +785,22 @@ Human-readable compilation summary.
 
 A sample record describes one saved measurement data set.
 
-Typical fields include:
-
 ```text
-sample_id
-problem_id
-source
-backend
-job_id
-manifest_index
+sample_id                 particle_number_valid_fraction   job_quantum_seconds
+problem_id                unique_bitstrings                bitstrings_json_gz
+source                    top_probability                  counts_json_gz
+backend                   shannon_entropy_bits             isa_qpy
+job_id                    effective_support_ipr            versions
+manifest_index            circuit_metadata                 created_utc
 scale
 shots
 requested_shots
-particle_number_valid_fraction
-unique_bitstrings
-top_probability
-shannon_entropy_bits
-effective_support_ipr
-circuit_metadata
-job_quantum_seconds
-bitstrings_json_gz
-counts_json_gz
-isa_qpy
-versions
-created_utc
 ```
 
 ## Raw bitstrings
 
-The database stores every measured bitstring individually:
-
-```text
-samples/sample_<id>/bitstrings.json.gz
-```
-
-For a 32,768-shot experiment this file contains 32,768 entries, including repeated outcomes.
-
-Conceptually:
+Every measured bitstring is stored individually at `samples/sample_<id>/bitstrings.json.gz`. For a
+32,768-shot experiment this file contains 32,768 entries, including repeated outcomes:
 
 ```json
 [
@@ -929,13 +812,7 @@ Conceptually:
 
 ## Aggregated counts
 
-The same sample also stores the frequency histogram:
-
-```text
-samples/sample_<id>/counts.json.gz
-```
-
-Conceptually:
+The same sample also stores the frequency histogram at `samples/sample_<id>/counts.json.gz`:
 
 ```json
 {
@@ -944,128 +821,50 @@ Conceptually:
 }
 ```
 
-Both representations are retained.
-
-This enables:
-
-- SQD reconstruction;
-- bootstrapping;
-- shot thinning;
-- artificial lower-shot experiments;
-- resampling;
-- convergence analysis;
-- distribution statistics;
-- particle-number filtering;
-
-without returning to the QPU.
+Both representations are retained, which enables SQD reconstruction, bootstrapping, shot thinning,
+artificial lower-shot experiments, resampling, convergence analysis, distribution statistics and
+particle-number filtering, all without returning to the QPU.
 
 ## Bitstring convention
 
-The database validation logic treats a `2*norb` measured bitstring as two spin blocks.
-
-For particle-number validation, the current convention interprets:
+A `2*norb` measured bitstring is treated as two spin blocks:
 
 ```text
 left half  -> beta occupation
 right half -> alpha occupation
 ```
 
-Users who transform bitstrings independently should preserve or explicitly remap this convention.
+**This convention matters.** Recomputing an energy from stored bitstrings under the opposite
+convention gives a wrong answer with no error raised. Anyone transforming bitstrings independently
+should preserve this convention or remap it explicitly.
 
----
+## Sample diagnostics
 
-# Sample statistics
+Each IBM sample can include the particle-number-valid fraction, number of unique bitstrings,
+highest observed outcome probability, Shannon entropy in bits, inverse-participation-style
+effective support, circuit depth, two-qubit gate count, circuit duration, active-space profile and
+IBM quantum usage estimate.
 
-Each IBM sample can include derived diagnostics such as:
-
-- particle-number-valid fraction;
-- number of unique bitstrings;
-- highest observed outcome probability;
-- Shannon entropy in bits;
-- inverse-participation-style effective support;
-- circuit depth;
-- two-qubit gate count;
-- circuit duration;
-- active-space profile;
-- IBM quantum usage estimate.
-
-`job_quantum_seconds` is job-level metadata and should **not** be summed once per sample if several sample records came from the same IBM job.
-
----
-
-# Campaigns
-
-## Representative multifamily campaign
-
-The normal campaign is:
-
-```text
-representative_multifamily
-```
-
-It selects representative physical tile geometries from core and extended families while deduplicating geometries and preferring diversity across parents.
-
-The normal active-space policy is:
-
-```text
-CAS(12e,12o) / 24 qubits
-```
-
-with
-
-```text
-CAS(8e,8o) / 16 qubits
-```
-
-as a fallback for fragments that are too small to support the 24-qubit profile.
-
-## Production high-qubit campaign
-
-The high-qubit campaign is:
-
-```text
-high_qubit_references
-```
-
-The production range is:
-
-```text
-44 qubits
-48 qubits
-52 qubits
-```
-
-The goal is not simply to maximize qubit count. A production entry should remain tractable through classical preparation and SQD reconstruction.
-
-56- and 60-qubit profiles remain defined for explicit future experiments but are disabled by default.
+`job_quantum_seconds` is job-level metadata and must **not** be summed once per sample when
+several sample records came from the same IBM job.
 
 ---
 
 # SQD post-processing
 
-The database supports Sample-Based Quantum Diagonalization using stored IBM bitstrings.
-
-A post-processing record can store:
+Sample-Based Quantum Diagonalization is performed from stored IBM bitstrings. A post-processing
+record stores:
 
 ```text
-postprocess_id
-problem_id
-geometry_id
-shots
-scales
+postprocess_id            protocol                  attempt_index
+problem_id                status                    history_length
+geometry_id               energy                    failed_attempts
+shots                     tile_result_id            updated_utc
+scales                    successful_config
 qubits
-protocol
-status
-energy
-tile_result_id
-successful_config
-attempt_index
-history_length
-failed_attempts
-updated_utc
 ```
 
-Typical statuses include:
+Statuses include:
 
 ```text
 complete
@@ -1077,80 +876,48 @@ reused_postprocessing
 previous_postprocess_failure
 ```
 
-The adaptive production workflow reduces selected-CI reconstruction size as the active-space qubit count increases so that one difficult case does not terminate the entire database-processing run.
-
-A failed SQD reconstruction is stored as a failed record and processing continues.
+The adaptive workflow reduces selected-CI reconstruction size as the active-space qubit count
+increases, so one difficult case does not terminate an entire processing run. A failed SQD
+reconstruction is stored as a failed record and processing continues.
 
 ---
 
 # MBE and linked-cluster analyses
 
-The graph tilings provide integer inclusion-exclusion coefficients that can be used for:
+The graph tilings provide integer inclusion-exclusion coefficients usable for fragment correction
+schemes, linked-cluster expansions, MBE-like reconstructions, MBE2 / MBE3 comparisons and
+SQD-refined fragment energies.
 
-- fragment correction schemes;
-- linked-cluster expansions;
-- MBE-like reconstructions;
-- MBE2 / MBE3 comparisons;
-- SQD-refined fragment energies.
+The database distinguishes main fragment terms, overlap terms, parent baseline energies,
+active-space baseline energies and high-level fragment results.
 
-The database distinguishes:
-
-- main fragment terms;
-- overlap terms;
-- parent baseline energies;
-- active-space baseline energies;
-- high-level fragment results.
-
-One available reconstruction form is conceptually:
+One available reconstruction form is
 
 ```text
-E_hybrid
-=
-E_parent_baseline
-+
-Σ_i c_i (E_i_high - E_i_baseline)
+E_hybrid = E_parent_baseline + Σ_i c_i (E_i_high − E_i_baseline)
 ```
 
 where `c_i` is the stored tiling coefficient.
 
-For research using MBE nomenclature, the exact expansion definition should always be reported. A graph-based hydrogen-capped MBE2/MBE3 is not identical to the radical-fragment MBE2 formulation used in other work.
+Work using MBE nomenclature should state the exact expansion definition. A graph-based
+hydrogen-capped MBE2/MBE3 is **not** identical to the radical-fragment MBE2 formulation used
+elsewhere in the literature.
 
 ---
 
 # Results collections
 
-## `parent_results`
-
-Stores whole-parent classical reference results, for example MP2 energies.
-
-## `tile_results`
-
-Stores high-level results tied to one prepared electronic problem, such as:
-
-```text
-FCI
-SQD
-```
-
-with optional sample-source metadata.
-
-## `mbe_results`
-
-Stores reconstructed tiling or MBE results, including the parent reference and solver configuration.
-
-## `postprocessing`
-
-Stores the persistent status and output of SQD reconstruction campaigns.
-
-## `analyses`
-
-Reserved for additional derived analyses that should remain associated with the database.
+| Collection | Contents |
+| --- | --- |
+| `parent_results` | Whole-parent classical reference results, for example MP2 energies |
+| `tile_results` | High-level results tied to one prepared electronic problem (FCI, SQD), with optional sample-source metadata |
+| `mbe_results` | Reconstructed tiling or MBE results, including the parent reference and solver configuration |
+| `postprocessing` | Persistent status and output of SQD reconstruction campaigns |
+| `analyses` | Additional derived analyses associated with the database |
 
 ---
 
 # Record identity and provenance
-
-The database uses deterministic or content-derived identifiers wherever possible.
 
 | Object | Identity strategy |
 | --- | --- |
@@ -1163,115 +930,57 @@ The database uses deterministic or content-derived identifiers wherever possible
 | Electronic problem | geometry + basis + active profile + active occupied/virtual orbitals |
 | IBM work | `(problem_id, scale, shots)` |
 | IBM run | campaign + shot count + content fingerprint |
-| Sample | deterministic hash for IBM job/manifest position or source-specific identity |
+| Sample | deterministic hash for IBM job/manifest position, or source-specific identity |
 | Post-processing | problem + shots + scales + protocol |
 
-This structure is intended to make data reuse explicit and auditable.
+This structure makes data reuse explicit and auditable.
 
 ---
 
-# Data integrity and audit rules
+# Verifying the archive
 
-A public release should verify at least the following.
+## File integrity
+
+```bash
+cd <extracted archive>
+sha256sum -c checksums/SHA256SUMS
+```
 
 ## Formula reconstruction
 
-For every valid tiling:
+For every valid tiling,
 
 ```text
 Σ_i c_i * fragment_formula_i == parent_formula
 ```
 
-must hold.
+holds. This is the primary scientific consistency check on a tiling.
 
-## Geometry files
+## Referenced files
 
-Every `xyz_path` referenced by the JSON index should exist.
-
-## Problem files
-
-Every prepared problem should have:
-
-```text
-problem.npz
-source circuit(s)
-```
-
-unless the record explicitly documents a missing historical cache.
+Every `xyz_path`, `problem_npz`, `isa_qpy`, `bitstrings_json_gz` and `counts_json_gz` referenced
+by the index resolves to a file in this archive, except where a record explicitly documents a
+missing historical cache.
 
 ## Sample integrity
 
-For each sample:
+For each ordinary complete sample,
 
 ```text
 len(bitstrings) == shots
 sum(counts.values()) == shots
 ```
 
-should hold for ordinary complete samples.
-
 ## Shot-aware uniqueness
 
-A 65,536-shot experiment must never be interpreted as the same record as a 32,768-shot experiment.
-
-## Reuse checks
-
-Existing completed IBM work should be subtracted before a new manifest is constructed.
-
----
-
-# Quick database audit
-
-The following Python snippet reports the current database size:
-
-```python
-import json
-from pathlib import Path
-
-bank_path = Path("sqd_graph_tile_bank/tile_bank.json")
-bank = json.loads(bank_path.read_text())
-
-collections = [
-    "families",
-    "parents",
-    "conformers",
-    "tilings",
-    "tile_occurrences",
-    "tile_geometries",
-    "crystals",
-    "campaigns",
-    "problems",
-    "samples",
-    "parent_results",
-    "tile_results",
-    "mbe_results",
-    "postprocessing",
-]
-
-for name in collections:
-    print(f"{name:20s} {len(bank.get(name, {})):8d}")
-```
-
-IBM shot counts can be audited with:
-
-```python
-shot_counts = sorted({
-    int(sample["shots"])
-    for sample in bank["samples"].values()
-    if sample.get("source") == "ibm"
-    and sample.get("shots") is not None
-})
-
-print("IBM shot counts:", shot_counts)
-```
+A 65,536-shot experiment is never the same record as a 32,768-shot experiment. Do not merge
+different shot-count experiments unless that is explicitly intended.
 
 ---
 
 # Reproducibility
 
-A public release should include exact package versions.
-
-The workflow depends on software including:
+The workflow depends on:
 
 ```text
 Python
@@ -1288,370 +997,36 @@ matplotlib
 ASE                # optional, for CIF import
 ```
 
-Sample records already contain a `versions` field for several important packages.
+Exact versions are pinned in `environment.yml` and `requirements-lock.txt`. Sample records also
+carry a `versions` field for several important packages, reflecting the environment in which that
+specific sample was collected.
 
-For archival reproducibility, also include an environment lock file, for example:
+QPY circuit files are version-sensitive, so the Qiskit and Qiskit Runtime versions in the lock
+files are the ones that wrote the circuits in this archive.
 
-```bash
-conda env export > environment.yml
-python -m pip freeze > requirements-lock.txt
-```
-
-QPY circuit files are version-sensitive. The release should therefore preserve the exact Qiskit/Qiskit Runtime versions used to write them.
-
----
-
-# Recommended public-release contents
-
-## Full reproducibility release
-
-Include:
-
-```text
-tile_bank.json
-conformer XYZ files
-tile XYZ files
-problem NPZ files
-source QPY circuits
-ISA QPY circuits
-raw bitstrings
-aggregated counts
-IBM manifests
-compile reports
-job ledgers
-analysis notebooks
-environment lock
-checksums
-README
-license
-citation metadata
-```
-
-## Lightweight data release
-
-If file size is a concern, a smaller release can include:
-
-```text
-tile_bank.json
-conformer XYZ files
-tile XYZ files
-problem NPZ files
-raw bitstrings
-aggregated counts
-analysis notebooks
-environment lock
-```
-
-ISA circuits and historical run folders can be archived separately.
-
-Raw bitstrings are scientifically valuable and should be retained whenever feasible because they permit future resampling and SQD reconstruction without QPU access.
+When reporting results derived from this database, state the release version, the JSON schema
+version, the basis set, the active-space profile, the IBM shot count, the sampling scales, the
+fragment/tiling definition and the solver or post-processing protocol. These are what make
+comparisons across releases reproducible.
 
 ---
 
-# Security and information that must not be published
-
-**Never publish the local `.env` file.**
-
-The working environment can contain:
-
-```text
-IBM_QUANTUM_TOKEN
-IBM_QUANTUM_CRN
-```
-
-These are credentials and must remain private.
-
-Before public release, search the repository for secrets:
-
-```bash
-grep -R "IBM_QUANTUM_TOKEN" .
-grep -R "IBM_QUANTUM_CRN" .
-grep -R "token=" .
-```
-
-Also inspect:
-
-- notebook outputs;
-- shell history copied into documentation;
-- hidden files;
-- local absolute paths;
-- private repository URLs;
-- unpublished dataset URLs;
-- service credentials.
-
-IBM job IDs and backend names are useful provenance metadata but should be reviewed against the applicable provider and project-sharing policies before publication.
-
----
-
-# Local paths
-
-Generated notebooks may print absolute local paths such as:
-
-```text
-/media/.../sqd_graph_tile_bank/tile_bank.json
-```
-
-These paths are not part of the scientific data model.
-
-Public notebooks should preferably use repository-relative paths:
-
-```python
-ROOT = Path("sqd_graph_tile_bank")
-```
-
-Notebook outputs containing private or machine-specific paths should be cleared or sanitized before release.
-
----
-
-# Checksums and archival integrity
-
-For a public data archive, generate SHA-256 checksums:
-
-```bash
-find sqd_graph_tile_bank -type f -print0 \
-  | sort -z \
-  | xargs -0 sha256sum > SHA256SUMS
-```
-
-Publish the checksum file alongside the archive.
-
-For large releases, consider versioned archives:
-
-```text
-sqd-graph-tile-database-v1.0.0.tar.zst
-SHA256SUMS
-```
-
----
-
-# Versioning
-
-Recommended semantic versioning:
-
-```text
-MAJOR.MINOR.PATCH
-```
-
-Suggested interpretation:
-
-- `MAJOR`: schema or scientific-definition change that can alter record interpretation;
-- `MINOR`: new families, crystals, samples, campaigns, or analysis fields added append-only;
-- `PATCH`: bug fixes, documentation, or metadata corrections that do not alter scientific identity.
-
-The JSON `schema_version` is separate from the public dataset release version.
-
----
-
-# Public-release metadata
-
-Before publication, add:
-
-## `CITATION.cff`
-
-At minimum:
-
-```yaml
-cff-version: 1.2.0
-message: "If you use this database, please cite it."
-title: "SQD Graph-Tile Molecular and Crystal Database"
-authors:
-  - family-names: "<family name>"
-    given-names: "<given name>"
-version: "1.0.0"
-date-released: "YYYY-MM-DD"
-repository-code: "<repository URL>"
-doi: "<dataset DOI, if assigned>"
-```
-
-## Dataset DOI
-
-A DOI can be assigned through services such as Zenodo or another institutional/data repository.
-
-Use the DOI of the archived database release rather than only a mutable Git branch when citing results.
-
----
-
-# License
-
-A license must be selected explicitly before public release.
-
-A common arrangement is:
-
-- source code and notebooks: MIT, BSD-3-Clause, or Apache-2.0;
-- generated research data: CC BY 4.0 or another institutionally approved data license.
-
-Do not add a license retroactively without confirming that all contributors and upstream-data terms permit it.
-
----
-
-# Suggested citation text
-
-Until a DOI is assigned, use a temporary citation of the form:
-
-```text
-Author(s), "SQD Graph-Tile Molecular and Crystal Database,"
-version X.Y.Z, repository/archive, year.
-```
-
-Replace this with the final DOI-backed citation before publication.
-
----
-
-# Known limitations
-
-1. **Finite basis.** The current database primarily uses STO-3G for tractable benchmarking. Energies should not be interpreted as basis-set-limit values.
-
-2. **Finite crystal clusters.** Built-in crystal systems are not periodic electronic-structure calculations.
-
-3. **Fragment boundary model.** Molecular graph cuts are hydrogen capped. Results depend on this boundary model.
-
-4. **Protected bonds.** Multiple and aromatic bonds are protected by default, which affects available fragment sizes.
-
-5. **Active-space dependence.** SQD and active-space reference results depend on the active-space definition.
-
-6. **High-qubit classical cost.** A circuit being executable on a QPU does not imply that classical preparation or SQD reconstruction will be inexpensive.
-
-7. **Strong correlation.** Large acenes and other multireference systems require additional care and are retained as research-only rather than routine production entries.
-
-8. **QPY portability.** Serialized Qiskit circuits can be version-sensitive.
-
-9. **Hardware evolution.** Backend names, calibrations, transpilation, and hardware quality change over time. Sample metadata should therefore be treated as part of the experimental provenance.
-
-10. **Job-level QPU usage.** `job_quantum_seconds` can be repeated on several sample records associated with one job and must not be naively summed per sample.
-
-11. **Shot pooling.** Different shot-count experiments should not be merged unless explicitly intended.
-
-12. **MBE terminology.** Graph-based hydrogen-capped MBE/linked-cluster expansions and radical-fragment MBE formulations are distinct methods and should not be conflated.
-
----
-
-# Molecular family inventory
-
-| Family ID | Description | Tier | Parents | Configured tile lengths | Parent records |
-| --- | --- | --- | --- | --- | --- |
-| linear_alkanes | Linear alkanes | core | 3 | default / parent-specific | butane, hexane, octane |
-| branched_alkanes | Branched alkanes | core | 3 | default / parent-specific | isobutane, isopentane, neopentane |
-| cycloalkanes | Cycloalkanes | core | 4 | default / parent-specific | cyclobutane, cyclopentane, cyclohexane, methylcyclohexane |
-| alcohols | Alcohols | core | 4 | default / parent-specific | butan_1_ol, butan_2_ol, isobutanol, tert_butanol |
-| polyols | Polyols | core | 4 | default / parent-specific | ethylene_glycol, propane_1_2_diol, propane_1_3_diol, glycerol |
-| ethers | Ethers | core | 4 | default / parent-specific | dimethyl_ether, diethyl_ether, methyl_tert_butyl_ether, tetrahydrofuran |
-| polyethers | Linear polyethers | core | 4 | default / parent-specific | DEG, TEG, PEG4, PEG8 |
-| carbonyls | Aldehydes and ketones | core | 3 | default / parent-specific | propanal, acetone, cyclohexanone |
-| esters | Esters | core | 3 | default / parent-specific | methyl_acetate, ethyl_acetate, methyl_propionate |
-| amines | Amines | core | 3 | default / parent-specific | propylamine, isopropylamine, triethylamine |
-| alkenes | Alkenes | extended | 5 | 3, 4, 5 | propene, but_1_ene, trans_2_butene, cis_2_butene, isobutene |
-| conjugated_dienes | Conjugated dienes | extended | 3 | 4, 5, 6 | butadiene, isoprene, pentadiene_1_3 |
-| carboxylic_acids | Carboxylic acids | extended | 4 | 4, 5, 6, 7 | acetic_acid, propionic_acid, butyric_acid, lactic_acid |
-| amides | Amides | extended | 4 | 3, 4, 5, 6 | acetamide, propionamide, n_methylacetamide, urea |
-| nitriles | Nitriles | extended | 4 | 3, 4, 5, 6 | acetonitrile, propionitrile, butyronitrile, isobutyronitrile |
-| substituted_aromatics | Aromatic and substituted aromatic molecules | extended | 6 | 6, 7, 8 | benzene, toluene, ethylbenzene, phenol, anisole, aniline |
-| heteroaromatics | Heteroaromatics | extended | 4 | 5, 6, 7 | pyridine, pyrrole, furan, imidazole |
-| saturated_heterocycles | Saturated heterocycles | extended | 3 | 5, 6, 7 | piperidine, morpholine, dioxane_1_4 |
-| amino_alcohols | Amino alcohols | extended | 2 | 4, 5, 6, 7 | ethanolamine, aminopropanol_2 |
-| fused_aromatics | Fused aromatic systems | extended | 2 | 10, 14 | naphthalene, anthracene |
-| epoxides | Epoxides | extended | 2 | 3, 4, 5 | ethylene_oxide, propylene_oxide |
-| diamines | Diamines | extended | 3 | 4, 5, 6, 7 | ethylenediamine, propane_1_3_diamine, n_n_dimethylethylenediamine |
-| lactones | Lactones | extended | 2 | 5, 6, 7 | gamma_butyrolactone, delta_valerolactone |
-| lactams | Lactams | extended | 2 | 5, 6, 7 | pyrrolidin_2_one, piperidin_2_one |
-| neutral_amino_acids | Neutral amino-acid forms | extended | 3 | 4, 5, 6, 7 | glycine, alanine, serine |
-| aromatic_carbonyls | Aromatic carbonyl compounds | extended | 2 | 6, 7, 8, 9 | benzaldehyde, acetophenone |
-| bicyclic_hydrocarbons | Bicyclic hydrocarbons | extended | 2 | 5, 6, 7, 8 | norbornane, decalin |
-| fused_heteroaromatics | Fused heteroaromatics | extended | 2 | 9, 10 | indole, quinoline |
-| fluorinated_organics | Fluorinated organics | extended | 3 | 3, 4, 5, 6 | fluoroethane, difluoroethane_1_2, trifluoroethanol |
-| cyclic_carbonates | Cyclic carbonates | extended | 2 | 5, 6, 7 | ethylene_carbonate, propylene_carbonate |
-| large_acenes | Large linear acenes | research_only | 3 | default / parent-specific | pentacene, hexacene, heptacene |
-| crown_ethers | Crown ethers | high_qubit | 3 | 8, 10, 12 | 12_crown_4, 15_crown_5, 18_crown_6 |
-| large_flexible_chains | Large flexible hydrocarbon chains | high_qubit | 4 | 8, 10, 12 | decane, dodecane, tetradecane, hexadecane |
-| peptide_oligomers | Small peptide-like oligomers | high_qubit | 2 | default / parent-specific | diglycine, triglycine |
-| large_polyethers | Large linear polyethers | high_qubit | 2 | 8, 10, 12 | PEG6, PEG10 |
-
----
-
-# Crystal inventory
-
-| Crystal ID | Family | Prototype | Species | a (Å) | Formula units | Feasibility | Recommended first QPU candidate |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| LiH_rocksalt | ionic_crystals | rocksalt | Li/H | 4.08 | 4 | recommended | yes |
-| LiF_rocksalt | ionic_crystals | rocksalt | Li/F | 4.03 | 4 | recommended | yes |
-| NaF_rocksalt | ionic_crystals | rocksalt | Na/F | 4.63 | 4 | recommended | yes |
-| LiCl_rocksalt | ionic_crystals | rocksalt | Li/Cl | 5.14 | 4 | recommended | yes |
-| NaCl_rocksalt | ionic_crystals | rocksalt | Na/Cl | 5.64 | 4 | recommended | yes |
-| MgO_rocksalt | ionic_crystals | rocksalt | Mg/O | 4.21 | 4 | recommended | yes |
-| MgS_rocksalt | ionic_crystals | rocksalt | Mg/S | 5.2 | 4 | moderate | yes |
-| CaO_rocksalt | ionic_crystals | rocksalt | Ca/O | 4.81 | 4 | moderate | yes |
-| CaF2_fluorite | ionic_crystals | fluorite | Ca/F | 5.46 | 4 | moderate | yes |
-| Li2O_antifluorite | ionic_crystals | antifluorite | Li/O | 4.62 | 4 | moderate | yes |
-| BN_zincblende | covalent_crystals | zincblende | B/N | 3.62 | 4 | screening_only | no |
-| SiC_zincblende | covalent_crystals | zincblende | Si/C | 4.36 | 4 | screening_only | no |
-| C_diamond | covalent_crystals | diamond | C | 3.57 | 8 | screening_only | no |
-| Si_diamond | covalent_crystals | diamond | Si | 5.43 | 8 | screening_only | no |
-
----
-
-# Recommended workflow for extending the public database
-
-## 1. Catalog
-
-```python
-RESET_BANK = False
-ACTION = "catalog"
-```
-
-This adds only missing records and enriches existing metadata.
-
-## 2. Prepare
-
-```python
-ACTION = "prepare"
-```
-
-Only classically viable problems proceed.
-
-## 3. Compile
-
-```python
-ACTION = "compile"
-```
-
-Inspect the new QPU workload and estimated QPU time.
-
-## 4. Run
-
-```python
-ACTION = "run"
-```
-
-Only missing `(problem_id, scale, shots)` experiments are submitted.
-
-## 5. Collect
-
-```python
-ACTION = "collect"
-```
-
-Raw bitstrings and counts are saved.
-
-## 6. Post-process
-
-```python
-ACTION = "postprocess"
-```
-
-SQD reconstruction is performed from saved samples.
-
-## 7. Offline analyses
-
-```python
-ACTION = "offline"
-```
-
-MBE, benchmarking, resampling, and other analyses can be performed without QPU access.
-
----
-
-# Contribution guidelines
-
-New contributions should preserve the following principles:
+# Extending the database
+
+The builder notebook is driven by an `ACTION` setting. With `RESET_BANK = False` the database is
+only ever added to.
+
+| Step | `ACTION` | Effect |
+| --- | --- | --- |
+| 1 | `"catalog"` | Adds missing records and enriches existing metadata |
+| 2 | `"prepare"` | Builds electronic problems; only classically viable ones proceed |
+| 3 | `"compile"` | Builds the QPU workload and reports estimated QPU time |
+| 4 | `"run"` | Submits only missing `(problem_id, scale, shots)` experiments |
+| 5 | `"collect"` | Saves raw bitstrings and counts |
+| 6 | `"postprocess"` | Performs SQD reconstruction from saved samples |
+| 7 | `"offline"` | MBE, benchmarking and resampling analyses, no QPU access required |
+
+## Contribution principles
 
 - do not change existing stable IDs without a schema migration;
 - do not silently overwrite IBM samples;
@@ -1659,59 +1034,109 @@ New contributions should preserve the following principles:
 - record explicit failure states;
 - save raw measurement information whenever possible;
 - use deterministic geometry and problem identities;
-- keep scientific definitions of fragment boundaries and active spaces explicit;
+- keep fragment-boundary and active-space definitions explicit;
 - validate formula reconstruction for new tilings;
 - preserve source provenance for imported structures;
-- document any method that changes the interpretation of an existing field.
+- document any change that alters the interpretation of an existing field.
 
 ---
 
-# Before making the repository public
+# Known limitations
 
-Use this checklist:
-
-- [ ] Remove `.env`.
-- [ ] Confirm no IBM token or CRN appears in any file or notebook output.
-- [ ] Review IBM job IDs and provider metadata for release suitability.
-- [ ] Clear private local file paths from notebook outputs.
-- [ ] Verify every referenced XYZ/NPZ/QPY/JSON.GZ path exists.
-- [ ] Verify raw bitstring count equals recorded shot count.
-- [ ] Verify aggregated counts sum to recorded shot count.
-- [ ] Verify valid tilings pass formula reconstruction.
-- [ ] Run a fresh database summary.
-- [ ] Generate SHA-256 checksums.
-- [ ] Freeze the software environment.
-- [ ] Add a license.
-- [ ] Add `CITATION.cff`.
-- [ ] Assign a release version.
-- [ ] Create a DOI-backed archival release if possible.
-- [ ] Record the Git commit corresponding to the archive.
-- [ ] Test at least one analysis notebook from a clean environment.
-- [ ] Confirm that no proprietary or restricted structures/data are included unintentionally.
+1. **Finite basis.** The database primarily uses STO-3G for tractable benchmarking. Energies are
+   not basis-set-limit values.
+2. **Finite crystal clusters.** Built-in crystal systems are not periodic electronic-structure
+   calculations.
+3. **Fragment boundary model.** Molecular graph cuts are hydrogen capped, and results depend on
+   this boundary model.
+4. **Protected bonds.** Multiple and aromatic bonds are protected by default, which constrains the
+   available fragment sizes.
+5. **Active-space dependence.** SQD and active-space reference results depend on the active-space
+   definition.
+6. **High-qubit classical cost.** A circuit being executable on a QPU does not imply that classical
+   preparation or SQD reconstruction will be inexpensive.
+7. **Strong correlation.** Large acenes and other multireference systems require additional care
+   and are retained as research-only rather than routine production entries.
+8. **QPY portability.** Serialized Qiskit circuits are version-sensitive.
+9. **Hardware evolution.** Backend names, calibrations, transpilation and hardware quality change
+   over time; sample metadata is part of the experimental provenance.
+10. **Job-level QPU usage.** `job_quantum_seconds` can repeat across several sample records from
+    one job and must not be naively summed per sample.
+11. **Shot pooling.** Different shot-count experiments should not be merged unless explicitly
+    intended.
+12. **MBE terminology.** Graph-based hydrogen-capped MBE/linked-cluster expansions and
+    radical-fragment MBE formulations are distinct methods and should not be conflated.
 
 ---
 
-# Contact and maintenance
+# Versioning
 
-Add the public maintainer information before release:
+This release is **1.0.0**, using `MAJOR.MINOR.PATCH`:
+
+- `MAJOR` — schema or scientific-definition change that can alter record interpretation;
+- `MINOR` — new families, crystals, samples, campaigns or analysis fields added append-only;
+- `PATCH` — bug fixes, documentation or metadata corrections that do not alter scientific identity.
+
+The JSON `schema_version` (`3.0`) is independent of this dataset release version.
+
+---
+
+# License
+
+| Component | License |
+| --- | --- |
+| Source code and notebooks | MIT |
+| Generated research data (geometries, problems, circuits, samples, results) | CC BY 4.0 |
+
+Full terms are in `LICENSE`. Under CC BY 4.0 you may share and adapt the data for any purpose,
+including commercially, provided you give appropriate credit using the citation below.
+
+---
+
+# Citation
+
+If you use this database, please cite the archived release:
 
 ```text
-Maintainer: <name / research group>
-Institution: <institution>
-Repository: <public repository URL>
-Issues: <issue tracker URL>
-Dataset DOI: <DOI>
+Sierra-Sosa, D. (2026). SQD Graph-Tile Molecular and Crystal Database
+(Version 1.0.0) [Data set]. Zenodo. https://doi.org/10.5281/zenodo.XXXXXXX
 ```
 
-For scientific reuse, please report:
+`CITATION.cff` in this archive carries the same metadata in machine-readable form:
 
-- database release version;
-- JSON schema version;
-- basis set;
-- active-space profile;
-- IBM shot count;
-- sampling scale(s);
-- fragment/tiling definition;
-- solver/post-processing protocol.
+```yaml
+cff-version: 1.2.0
+message: "If you use this database, please cite it."
+title: "SQD Graph-Tile Molecular and Crystal Database"
+type: dataset
+authors:
+  - family-names: "Sierra-Sosa"
+    given-names: "Daniel"
+    affiliation: "Catholic University of America, Washington, DC, USA"
+    email: "sierrasosa@cua.edu"
+version: "1.0.0"
+license: "CC-BY-4.0"
+doi: "10.5281/zenodo.XXXXXXX"
+keywords:
+  - quantum chemistry
+  - fragment methods
+  - sample-based quantum diagonalization
+  - active space
+  - many-body expansion
+  - IBM Quantum
+```
 
-This information is necessary to make comparisons across releases reproducible.
+Cite the DOI of the archived release rather than a mutable source branch, so that the exact data
+behind a result stays identifiable.
+
+---
+
+# Contact
+
+```text
+Maintainer:  Daniel Sierra-Sosa
+Institution: Catholic University of America, Washington, DC, 20064, USA
+Email:       sierrasosa@cua.edu
+```
+
+Questions about reuse, extension, or a specific record are welcome by email.
